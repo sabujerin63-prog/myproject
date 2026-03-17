@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Strike: Bird Aviator</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="icon" type="image/png" href="icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0288d1">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glass: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --accent: #ffeb3b;
+            --text-light: #ffffff;
+            --primary: #4fc3f7;
+            --secondary: #0288d1;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0288d1 0%, #00bcd4 100%);
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: var(--text-light);
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #87CEEB;
+        }
+
+        canvas {
+            display: block;
+            background: linear-gradient(to bottom, #87CEEB 0%, #e0f7fa 100%);
+        }
+
+        /* UI Overlays */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .stat-box {
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            padding: 10px 20px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-label {
+            font-weight: 300;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        .stat-value {
+            font-weight: 700;
+            font-size: 1.4rem;
+            color: var(--accent);
+        }
+
+        #overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.3s ease;
+        }
+
+        .menu-card {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            padding: 40px;
+            border-radius: 32px;
+            text-align: center;
+            max-width: 400px;
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            background: linear-gradient(to bottom, #fff, #bbb);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p {
+            margin-bottom: 30px;
+            opacity: 0.8;
+            line-height: 1.6;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 10px 20px rgba(255, 235, 59, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(255, 235, 59, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(-1px);
+        }
+
+        .hidden {
+            display: none !important;
+            opacity: 0;
+        }
+
+        /* Mobile Controls */
+        #controls-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.8rem;
+            opacity: 0.5;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game-container">
+        <!-- HUD -->
+        <div id="hud">
+            <div class="stat-box">
+                <span class="stat-label">Score</span>
+                <span id="score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Rocks</span>
+                <span id="rocks" class="stat-value">∞</span>
+            </div>
+        </div>
+
+        <!-- Overlays -->
+        <div id="overlay">
+            <div class="menu-card" id="start-screen">
+                <h1>Sky Strike: Bird Aviator</h1>
+                <button class="btn" id="start-btn">TAKE FLIGHT</button>
+            </div>
+            <div class="menu-card hidden" id="game-over-screen">
+                <h1>Grounded!</h1>
+                <p>Your aerial mission was successful. Final Score: <span id="final-score">0</span></p>
+                <button class="btn" id="restart-btn">FLY AGAIN</button>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+        <img id="playerBird" src="player.gif"
+            style="position: absolute; pointer-events: none; width: 120px; height: 120px; transition: transform 0.1s;">
+        <div id="controls-hint">PC: WASD/Mouse + SPACE | Mobile: TOUCH to Move & Shoot</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const playerBirdEl = document.getElementById('playerBird');
+        const ctx = canvas.getContext('2d');
+        // ... rest of selectors ...
+        const scoreEl = document.getElementById('score');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const overlay = document.getElementById('overlay');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreEl = document.getElementById('final-score');
+
+        // Game Settings
+        let WIDTH = window.innerWidth;
+        let HEIGHT = window.innerHeight;
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+
+        function resize() {
+            WIDTH = window.innerWidth;
+            HEIGHT = window.innerHeight;
+            canvas.width = WIDTH;
+            canvas.height = HEIGHT;
+        }
+        window.addEventListener('resize', resize);
+
+        // Assets - handled by DOM <img> for animated gif
+        // gameActive check for start
+
+        // Game State
+        let gameActive = false;
+        let score = 0;
+        let player = {
+            x: 100,
+            y: 300,
+            w: 150,
+            h: 150,
+            speed: 7,
+            targetY: 300,
+            targetX: 100
+        };
+
+        let rocks = [];
+        let enemies = [];
+        let particles = [];
+        let clouds = [];
+        let frameCount = 0;
+
+        // Input Handling
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        canvas.addEventListener('mousemove', e => {
+            const rect = canvas.getBoundingClientRect();
+            player.targetX = e.clientX - rect.left;
+            player.targetY = e.clientY - rect.top;
+        });
+
+        // Mobile Touch Controls
+        canvas.addEventListener('touchstart', e => {
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            player.targetX = touch.clientX - rect.left;
+            player.targetY = touch.clientY - rect.top;
+            if (gameActive) dropRock();
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', e => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            player.targetX = touch.clientX - rect.left;
+            player.targetY = touch.clientY - rect.top;
+        }, { passive: false });
+
+        canvas.addEventListener('mousedown', () => {
+            if (gameActive) dropRock();
+        });
+
+        window.addEventListener('keydown', e => {
+            if (e.code === 'Space' && gameActive) dropRock();
+        });
+
+        function dropRock() {
+            rocks.push({
+                x: player.x + player.w / 2,
+                y: player.y + player.h / 2,
+                vx: 2,
+                vy: 5,
+                r: 8
+            });
+        }
+
+        class Enemy {
+            constructor() {
+                this.w = 50 + Math.random() * 30;
+                this.h = this.w;
+                this.x = WIDTH + 100;
+                this.y = Math.random() * (HEIGHT - 150) + 50;
+                this.speed = 3 + Math.random() * 3;
+                this.color = `hsl(${Math.random() * 360}, 70%, 60%)`;
+                this.pulse = 0;
+            }
+
+            update() {
+                this.x -= this.speed;
+                this.pulse += 0.1;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                const scale = 1 + Math.sin(this.pulse) * 0.1;
+                ctx.scale(scale, scale);
+
+                // Draw a cute target-like monster
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.roundRect(-this.w / 2, -this.h / 2, this.w, this.h, 15);
+                ctx.fill();
+
+                // Eyes
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(-15, -5, 8, 0, Math.PI * 2);
+                ctx.arc(15, -5, 8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(-15, -5, 4, 0, Math.PI * 2);
+                ctx.arc(15, -5, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        class Cloud {
+            constructor(background = false) {
+                this.x = Math.random() * WIDTH;
+                this.y = Math.random() * HEIGHT * 0.7;
+                this.speed = background ? 0.5 : 1.2;
+                this.opacity = background ? 0.3 : 0.6;
+                this.size = 100 + Math.random() * 100;
+            }
+            update() {
+                this.x -= this.speed;
+                if (this.x < -200) this.x = WIDTH + 200;
+            }
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size / 2, 0, Math.PI * 2);
+                ctx.arc(this.x + 30, this.y - 20, this.size / 2.5, 0, Math.PI * 2);
+                ctx.arc(this.x - 30, this.y - 10, this.size / 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    life: 1,
+                    color
+                });
+            }
+        }
+
+        // Initialize clouds
+        for (let i = 0; i < 8; i++) clouds.push(new Cloud(true));
+        for (let i = 0; i < 5; i++) clouds.push(new Cloud(false));
+
+        function update() {
+            if (!gameActive) return;
+
+            // Player movement (smooth follow)
+            // Keyboard override
+            if (keys['KeyW'] || keys['ArrowUp']) player.targetY -= player.speed;
+            if (keys['KeyS'] || keys['ArrowDown']) player.targetY += player.speed;
+            if (keys['KeyA'] || keys['ArrowLeft']) player.targetX -= player.speed;
+            if (keys['KeyD'] || keys['ArrowRight']) player.targetX += player.speed;
+
+            player.x += (player.targetX - player.x - player.w / 2) * 0.1;
+            player.y += (player.targetY - player.y - player.h / 2) * 0.1;
+
+            // Constrain
+            player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
+            player.y = Math.max(0, Math.min(HEIGHT - player.h, player.y));
+
+            // Rocks
+            rocks.forEach((rock, index) => {
+                rock.x += rock.vx;
+                rock.y += rock.vy;
+                rock.vy += 0.2; // Gravity
+
+                if (rock.y > HEIGHT || rock.x > WIDTH) rocks.splice(index, 1);
+            });
+
+            // Enemies
+            if (frameCount % 60 === 0) enemies.push(new Enemy());
+            enemies.forEach((enemy, index) => {
+                enemy.update();
+                if (enemy.x < -100) enemies.splice(index, 1);
+
+                // Collision with player
+                const dx = player.x + player.w / 2 - enemy.x;
+                const dy = player.y + player.h / 2 - enemy.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < enemy.w / 2 + player.w / 3) {
+                    endGame();
+                }
+
+                // Collision with rocks
+                rocks.forEach((rock, rIndex) => {
+                    const rdx = rock.x - enemy.x;
+                    const rdy = rock.y - enemy.y;
+                    const rdist = Math.sqrt(rdx * rdx + rdy * rdy);
+                    if (rdist < enemy.w / 2 + rock.r) {
+                        createExplosion(enemy.x, enemy.y, enemy.color);
+                        enemies.splice(index, 1);
+                        rocks.splice(rIndex, 1);
+                        score += 10;
+                        scoreEl.innerText = score;
+                    }
+                });
+            });
+
+            // Particles
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                if (p.life <= 0) particles.splice(index, 1);
+            });
+
+            // Clouds
+            clouds.forEach(c => c.update());
+
+            frameCount++;
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+            // Draw Clouds
+            clouds.forEach(c => c.draw());
+
+            // Sync DOM Bird to Player Data
+            playerBirdEl.style.left = `${player.x}px`;
+            playerBirdEl.style.top = `${player.y}px`;
+
+            // Draw Enemies
+            enemies.forEach(e => e.draw());
+
+            // Draw Rocks
+            ctx.fillStyle = '#555';
+            rocks.forEach(rock => {
+                ctx.beginPath();
+                ctx.arc(rock.x, rock.y, rock.r, 0, Math.PI * 2);
+                ctx.fill();
+                // Rock shadow/texture
+                ctx.fillStyle = '#333';
+                ctx.beginPath();
+                ctx.arc(rock.x - 2, rock.y - 2, rock.r * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#555';
+            });
+
+            // Draw Particles
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // Player bird is now handled by DOM syncing
+        }
+
+        function animate() {
+            update();
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        function startGame() {
+            gameActive = true;
+            score = 0;
+            scoreEl.innerText = score;
+            enemies = [];
+            rocks = [];
+            overlay.classList.add('hidden');
+        }
+
+        function endGame() {
+            gameActive = false;
+            overlay.classList.remove('hidden');
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+            finalScoreEl.innerText = score;
+        }
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', () => {
+            startGame();
+            gameOverScreen.classList.add('hidden');
+        });
+
+        // Initialize
+        animate();
+
+        // PWA Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker registered!'))
+                    .catch(err => console.log('Service Worker failed:', err));
+            });
+        }
+
+    </script>
+</body>
+
+</html>
